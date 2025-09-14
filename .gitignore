@@ -1,41 +1,452 @@
-# Compiled Lua sources
-luac.out
+-- Rayfield Loader
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
 
-# luarocks build files
-*.src.rock
-*.zip
-*.tar.gz
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
+local Camera = Workspace.CurrentCamera
 
-# Object files
-*.o
-*.os
-*.ko
-*.obj
-*.elf
+-------------------------------------------------
+-- SISTEMA DE IDIOMA
+-------------------------------------------------
+local Language = "PT" -- padrão: português
 
-# Precompiled Headers
-*.gch
-*.pch
+local Translations = {
+    ["PT"] = {
+        MainTab = "Main 🎮",
+        SelectPlayer = "Selecionar Player",
+        TPPlayer = "Teleportar para Player",
+        SelectPC = "Selecionar Computador",
+        TPPC = "Teleportar para PC",
+        LocalTab = "Local Player 👤",
+        WalkSpeed = "Velocidade",
+        EnableWalk = "Ativar WalkSpeed",
+        JumpPower = "Pulo",
+        EnableJump = "Ativar JumpPower",
+        InfJump = "Jump Infinito",
+        ESPPlayers = "Ativar ESP Players",
+        ESPPCs = "Ativar ESP PCs",
+        ESPColorPlayers = "Cor ESP Players",
+        ESPColorPCs = "Cor ESP PCs",
+        AutoVoid = "Auto Void",
+        Fly = "Ativar Fly",
+        FlySpeed = "Velocidade do Fly",
+    },
+    ["EN"] = {
+        MainTab = "Main 🎮",
+        SelectPlayer = "Select Player",
+        TPPlayer = "Teleport to Player",
+        SelectPC = "Select Computer",
+        TPPC = "Teleport to Computer",
+        LocalTab = "Local Player 👤",
+        WalkSpeed = "WalkSpeed",
+        EnableWalk = "Enable WalkSpeed",
+        JumpPower = "JumpPower",
+        EnableJump = "Enable JumpPower",
+        InfJump = "Infinite Jump",
+        ESPPlayers = "Enable ESP Players",
+        ESPPCs = "Enable ESP PCs",
+        ESPColorPlayers = "ESP Players Color",
+        ESPColorPCs = "ESP PCs Color",
+        AutoVoid = "Auto Void",
+        Fly = "Enable Fly",
+        FlySpeed = "Fly Speed",
+    }
+}
 
-# Libraries
-*.lib
-*.a
-*.la
-*.lo
-*.def
-*.exp
+local function T(key)
+    return Translations[Language][key] or key
+end
 
-# Shared objects (inc. Windows DLLs)
-*.dll
-*.so
-*.so.*
-*.dylib
+-------------------------------------------------
+-- WINDOW
+-------------------------------------------------
+local Window = Rayfield:CreateWindow({
+   Name = "Nice Hub 🌙 | Flee The Facility 🔨",
+   Icon = 0,
+   LoadingTitle = "Flee The Facility 🔨",
+   LoadingSubtitle = "By F3R 77 DEV",
+   ShowText = "Rayfield",
+   Theme = "Amethyst",
+   ToggleUIKeybind = "K",
+   KeySystem = true,
+   KeySettings = {
+      Title = "Key",
+      Subtitle = "Key System",
+      Note = "A Key não esta aqui, vá no canal F3R 77 DEV para pegar a Key.",
+      FileName = "Key",
+      SaveKey = false,
+      GrabKeyFromSite = false,
+      Key = {"FREEFTF22k9LLaszx22j2klk"}
+   }
+})
 
-# Executables
-*.exe
-*.out
-*.app
-*.i*86
-*.x86_64
-*.hex
+-------------------------------------------------
+-- MAIN TAB
+-------------------------------------------------
+local MainTab = Window:CreateTab(T("MainTab"), 4483362458)
 
+-- Player Teleport
+local playerList = {}
+for _,plr in pairs(Players:GetPlayers()) do
+    if plr ~= LocalPlayer then
+        table.insert(playerList, plr.Name)
+    end
+end
+
+local selectedPlayer = nil
+MainTab:CreateDropdown({
+   Name = T("SelectPlayer"),
+   Options = playerList,
+   CurrentOption = {},
+   MultipleOptions = false,
+   Flag = "PlayerSelect",
+   Callback = function(opt)
+      selectedPlayer = opt[1]
+   end,
+})
+
+MainTab:CreateToggle({
+   Name = T("TPPlayer"),
+   CurrentValue = false,
+   Flag = "TPPlayer",
+   Callback = function(val)
+      if val and selectedPlayer then
+         local target = Players:FindFirstChild(selectedPlayer)
+         if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character:WaitForChild("HumanoidRootPart").CFrame =
+               target.Character.HumanoidRootPart.CFrame + Vector3.new(0,5,0)
+         end
+      end
+   end,
+})
+
+-- Computer Teleport
+local pcList = {}
+local pcRefs = {}
+for _,obj in ipairs(Workspace:GetDescendants()) do
+   if obj:IsA("Model") and obj.Name == "ComputerTable" then
+      local label = "ComputerTable ["..tostring(#pcList+1).."]"
+      table.insert(pcList, label)
+      pcRefs[label] = obj
+   end
+end
+
+local selectedPC = nil
+MainTab:CreateDropdown({
+   Name = T("SelectPC"),
+   Options = pcList,
+   CurrentOption = {},
+   MultipleOptions = false,
+   Flag = "PCSelect",
+   Callback = function(opt)
+      selectedPC = opt[1]
+   end,
+})
+
+MainTab:CreateToggle({
+   Name = T("TPPC"),
+   CurrentValue = false,
+   Flag = "TPPC",
+   Callback = function(val)
+      if val and selectedPC then
+         local pc = pcRefs[selectedPC]
+         if pc then
+            local target = pc.PrimaryPart or pc:FindFirstChildWhichIsA("BasePart")
+            if target then
+               LocalPlayer.Character:WaitForChild("HumanoidRootPart").CFrame =
+                  target.CFrame + Vector3.new(0,5,0)
+            end
+         end
+      end
+   end,
+})
+
+-------------------------------------------------
+-- LOCAL PLAYER TAB
+-------------------------------------------------
+local LocalTab = Window:CreateTab(T("LocalTab"), 4483362458)
+
+-- WalkSpeed
+local wsEnabled = false
+local wsValue = 16
+LocalTab:CreateSlider({
+   Name = T("WalkSpeed"),
+   Range = {16,200},
+   Increment = 1,
+   CurrentValue = 16,
+   Callback = function(val)
+      wsValue = val
+   end,
+})
+LocalTab:CreateToggle({
+   Name = T("EnableWalk"),
+   CurrentValue = false,
+   Callback = function(val)
+      wsEnabled = val
+      if not val then
+         LocalPlayer.Character.Humanoid.WalkSpeed = 16
+      end
+   end,
+})
+RunService.RenderStepped:Connect(function()
+   if wsEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+      LocalPlayer.Character.Humanoid.WalkSpeed = wsValue
+   end
+end)
+
+-- JumpPower
+local jpEnabled = false
+local jpValue = 50
+LocalTab:CreateSlider({
+   Name = T("JumpPower"),
+   Range = {0,200},
+   Increment = 1,
+   CurrentValue = 50,
+   Callback = function(val)
+      jpValue = val
+   end,
+})
+LocalTab:CreateToggle({
+   Name = T("EnableJump"),
+   CurrentValue = false,
+   Callback = function(val)
+      jpEnabled = val
+      if not val then
+         LocalPlayer.Character.Humanoid.JumpPower = 50
+      end
+   end,
+})
+RunService.RenderStepped:Connect(function()
+   if jpEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+      LocalPlayer.Character.Humanoid.JumpPower = jpValue
+   end
+end)
+
+-- Jump Infinito
+local infJump = false
+LocalTab:CreateToggle({
+   Name = T("InfJump"),
+   CurrentValue = false,
+   Callback = function(val)
+      infJump = val
+   end,
+})
+UserInputService.JumpRequest:Connect(function()
+   if infJump and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+      LocalPlayer.Character:FindFirstChildOfClass("Humanoid"):ChangeState("Jumping")
+   end
+end)
+
+-- ESP Players
+local espColorPlayers = Color3.fromRGB(255,0,0)
+local espPlayersEnabled = false
+LocalTab:CreateColorPicker({
+   Name = T("ESPColorPlayers"),
+   Color = espColorPlayers,
+   Callback = function(val)
+      espColorPlayers = val
+   end,
+})
+LocalTab:CreateToggle({
+   Name = T("ESPPlayers"),
+   CurrentValue = false,
+   Callback = function(val)
+      espPlayersEnabled = val
+      if not val then
+         for _,plr in pairs(Players:GetPlayers()) do
+            if plr.Character and plr.Character:FindFirstChild("Highlight") then
+               plr.Character.Highlight:Destroy()
+            end
+         end
+      end
+   end,
+})
+
+-- ESP Computadores
+local espColorPC = Color3.fromRGB(0,255,0)
+local espPCEnabled = false
+LocalTab:CreateColorPicker({
+   Name = T("ESPColorPCs"),
+   Color = espColorPC,
+   Callback = function(val)
+      espColorPC = val
+   end,
+})
+LocalTab:CreateToggle({
+   Name = T("ESPPCs"),
+   CurrentValue = false,
+   Callback = function(val)
+      espPCEnabled = val
+      if not val then
+         for _,pc in pairs(pcRefs) do
+            if pc:FindFirstChild("Highlight") then
+               pc.Highlight:Destroy()
+            end
+         end
+      end
+   end,
+})
+
+-- Auto Void
+local autoVoid = false
+local voidPos, partVoid
+LocalTab:CreateToggle({
+   Name = T("AutoVoid"),
+   CurrentValue = false,
+   Callback = function(val)
+      if val then
+         if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            voidPos = LocalPlayer.Character.HumanoidRootPart.CFrame
+            LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(0,1000000,0)
+            partVoid = Instance.new("Part", Workspace)
+            partVoid.Size = Vector3.new(50,1,50)
+            partVoid.Position = LocalPlayer.Character.HumanoidRootPart.Position - Vector3.new(0,3,0)
+            partVoid.Anchored = true
+            partVoid.Color = Color3.fromRGB(255,0,0)
+            partVoid.Transparency = 0.7
+            partVoid.CanCollide = true
+         end
+      else
+         if voidPos then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = voidPos
+         end
+         if partVoid then partVoid:Destroy() end
+      end
+      autoVoid = val
+   end,
+})
+
+-- Fly
+local flyEnabled = false
+local flySpeed = 50
+local velocity, gyro
+
+LocalTab:CreateSlider({
+   Name = T("FlySpeed"),
+   Range = {10,200},
+   Increment = 1,
+   CurrentValue = 50,
+   Callback = function(val)
+      flySpeed = val
+   end,
+})
+
+LocalTab:CreateToggle({
+   Name = T("Fly"),
+   CurrentValue = false,
+   Callback = function(val)
+      local character = LocalPlayer.Character
+      if not character or not character:FindFirstChild("HumanoidRootPart") then return end
+      local hrp = character.HumanoidRootPart
+
+      if val then
+         flyEnabled = true
+
+         velocity = Instance.new("BodyVelocity")
+         velocity.MaxForce = Vector3.new(1e9,1e9,1e9)
+         velocity.Velocity = Vector3.zero
+         velocity.Parent = hrp
+
+         gyro = Instance.new("BodyGyro")
+         gyro.MaxTorque = Vector3.new(1e9,1e9,1e9)
+         gyro.P = 9e4
+         gyro.CFrame = Camera.CFrame
+         gyro.Parent = hrp
+      else
+         flyEnabled = false
+         if velocity then velocity:Destroy() end
+         if gyro then gyro:Destroy() end
+      end
+   end,
+})
+
+RunService.RenderStepped:Connect(function()
+   -- WalkSpeed
+   if wsEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+      LocalPlayer.Character.Humanoid.WalkSpeed = wsValue
+   end
+
+   -- JumpPower
+   if jpEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+      LocalPlayer.Character.Humanoid.JumpPower = jpValue
+   end
+
+   -- Fly
+   if flyEnabled and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+      local hrp = LocalPlayer.Character.HumanoidRootPart
+      local move = Vector3.new(
+         (UserInputService:IsKeyDown(Enum.KeyCode.D) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.A) and 1 or 0),
+         (UserInputService:IsKeyDown(Enum.KeyCode.Space) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) and 1 or 0),
+         (UserInputService:IsKeyDown(Enum.KeyCode.S) and 1 or 0) - (UserInputService:IsKeyDown(Enum.KeyCode.W) and 1 or 0)
+      )
+
+      local camCF = Camera.CFrame
+      local moveDir = (camCF.RightVector * move.X) + (camCF.UpVector * move.Y) + (camCF.LookVector * -move.Z)
+
+      if moveDir.Magnitude > 0 then
+         moveDir = moveDir.Unit * flySpeed
+      end
+
+      velocity.Velocity = moveDir
+      gyro.CFrame = Camera.CFrame
+   end
+
+   -- 🔄 Reload ESP Players
+   if espPlayersEnabled then
+      for _,plr in pairs(Players:GetPlayers()) do
+         if plr ~= LocalPlayer and plr.Character then
+            if not plr.Character:FindFirstChild("Highlight") then
+               local hl = Instance.new("Highlight", plr.Character)
+               hl.FillColor = espColorPlayers
+               hl.OutlineColor = espColorPlayers
+               hl.FillTransparency = 0.5
+            else
+               plr.Character.Highlight.FillColor = espColorPlayers
+               plr.Character.Highlight.OutlineColor = espColorPlayers
+            end
+         end
+      end
+   end
+
+   -- 🔄 Reload ESP PCs
+   if espPCEnabled then
+      for _,pc in pairs(pcRefs) do
+         local target = pc.PrimaryPart or pc:FindFirstChildWhichIsA("BasePart")
+         if target then
+            if not pc:FindFirstChild("Highlight") then
+               local hl = Instance.new("Highlight", pc)
+               hl.FillColor = espColorPC
+               hl.OutlineColor = espColorPC
+               hl.FillTransparency = 0.5
+            else
+               pc.Highlight.FillColor = espColorPC
+               pc.Highlight.OutlineColor = espColorPC
+            end
+         end
+      end
+   end
+end)
+
+-------------------------------------------------
+-- TAB DE CONFIGURAÇÕES (Idioma)
+-------------------------------------------------
+local SettingsTab = Window:CreateTab("Config ⚙️", 4483362458)
+
+SettingsTab:CreateDropdown({
+   Name = "Idioma / Language",
+   Options = {"PT","EN"},
+   CurrentOption = {Language},
+   MultipleOptions = false,
+   Flag = "LangSelect",
+   Callback = function(opt)
+      Language = opt[1]
+      Rayfield:Notify({
+         Title = "Idioma",
+         Content = "Agora está em: "..Language,
+         Duration = 3
+      })
+   end,
+})
